@@ -26,7 +26,7 @@ export default class ActaGraduacionPage {
   private exportarPdfService = inject(ExportarPDFService);
   private toastr = inject(ToastrService);
 
-  carneBusqueda = signal<number | null>(201331327);
+  carneBusqueda = signal<number | null>(null);
   acta = signal<IActaGraduacion | null>(null);
   editando = signal<boolean>(false);
   mostrarFormulario = signal<boolean>(false);
