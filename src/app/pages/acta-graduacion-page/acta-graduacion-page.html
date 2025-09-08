@@ -1,0 +1,129 @@
+<div class="p-6 max-w-xl text-sm">
+  <h3 class="text-2xl font-bold mb-4">Acta de Graduación</h3>
+
+  <!-- 🔍 Buscador -->
+  <div class="flex gap-2 mb-6 text-base">
+    <input type="number" placeholder="Ingrese carné" [value]="carneBusqueda() ?? ''"
+      (input)="carneBusqueda.set($any($event.target).valueAsNumber)" class="flex-1 border rounded p-2" />
+    <button (click)="buscarActa()" class="bg-blue-600 text-white px-4 py-2 rounded">
+      Buscar
+    </button>
+  </div>
+  <hr><br>
+
+  @if(!resultEstudiante().encontrado) {
+  <div class="p-4 mb-4 text-base rounded"
+    [ngClass]="resultEstudiante().estudiante?.nombre ? 'bg-green-100 text-green-800' : 'bg-red-100 text-red-800'">
+    {{ resultEstudiante().mensaje }}
+  </div>
+  }
+
+  @if(resultEstudiante().encontrado) {
+  <div class="p-4 mb-4 text-base rounded "
+    [ngClass]="resultEstudiante().encontrado ? 'bg-green-100 text-green-800' : 'bg-red-100 text-red-800'">
+    <h2>{{ resultEstudiante().mensaje }}</h2>
+  </div>
+  }
+
+  <!-- 📝 Formulario -->
+  @if (mostrarFormulario() && resultEstudiante().encontrado) {
+  <form class="space-y-4" (submit)="guardarActa(); $event.preventDefault()">
+
+    <div>
+      <input type="hidden" [value]="acta()?.carne ?? ''"
+        (input)="actualizarCampo('carne', $any($event.target).valueAsNumber)" class="w-full border rounded p-2"
+        required />
+    </div>
+
+    <div class="flex gap-2 items-end">
+      <!-- Folio 30% -->
+      <div class="flex-1" style="flex-basis:25%">
+        <label class="block text-sm font-medium">Folio</label>
+        <input type="text" [value]="acta()?.folio ?? ''" (input)="actualizarCampo('folio', $any($event.target).value)"
+          class="w-full border rounded p-2" />
+      </div>
+
+      <!-- Número de Acta 30% -->
+      <div class="flex-1" style="flex-basis:25%">
+        <label class="block text-sm font-medium">Acta</label>
+        <input type="text" [value]="acta()?.acta ?? ''" (input)="actualizarCampo('acta', $any($event.target).value)"
+          class="w-full border rounded p-2" />
+      </div>
+      <div class="flex-1" style="flex-basis:25%">
+        <label class="block text-sm font-medium">Fecha</label>
+        <input type="date" [value]="acta()?.fecha ?? ''" (input)="actualizarCampo('fecha', $any($event.target).value)"
+          class="w-full border rounded p-2" />
+      </div>
+      <div class="flex-1" style="flex-basis:25%">
+        <label class="block text-sm font-medium">Hora</label>
+        <input type="time" [value]="acta()?.hora ?? ''" (input)="actualizarCampo('hora', $any($event.target).value)"
+          class="w-full border rounded p-2" />
+      </div>
+    </div>
+
+    <div>
+      <label class="block text-sm font-medium">Título trabajo de graduación</label>
+      <textarea [value]="(acta()?.t_graduacion ?? '').toUpperCase()"
+        (input)="actualizarCampo('t_graduacion', $any($event.target).value.toUpperCase())" rows="5"
+        class="w-full border rounded p-2"></textarea>
+    </div>
+
+    <div class="grid grid-cols-3 gap-2">
+      <div class="relative">
+        <label class="block text-sm font-medium">Coordinador</label>
+        <input type="text" class="w-full border rounded p-2 text-sm" [value]="searchProfesionalCoordinador()"
+          (input)="searchProfesionalCoordinador.set($any($event.target).value); mostrarSugerenciasCoordinador.set(true)" />
+
+        <!-- 🔍 Sugerencias -->
+        @if (mostrarSugerenciasCoordinador() && profesionalesFiltradosC().length > 0) {
+        <ul class="absolute z-10 bg-white border rounded w-full max-h-40 overflow-auto shadow-md">
+          @for (prof of profesionalesFiltradosC(); track prof.nombre) {
+          <li (click)="seleccionarProfesionalCoordinador(prof.nombre)" class="px-2 py-1 cursor-pointer hover:bg-blue-100 text-sm">
+            {{ prof.colegiado }} - {{ prof.nombre }}
+          </li>
+          }
+        </ul>
+        }
+      </div>
+
+      <div class="relative">
+        <label class="block text-sm font-medium">Supervisor</label>
+        <input type="text" class="w-full border rounded p-2 text-sm" [value]="searchProfesionalSupervisor()"
+          (input)="searchProfesionalSupervisor.set($any($event.target).value); mostrarSugerenciasSupervisor.set(true)" />
+
+        <!-- 🔍 Sugerencias -->
+        @if (mostrarSugerenciasSupervisor() && profesionalesFiltradosS().length > 0) {
+        <ul class="absolute z-10 bg-white border rounded w-full max-h-40 overflow-auto shadow-md">
+          @for (prof of profesionalesFiltradosS(); track prof.nombre) {
+          <li (click)="seleccionarProfesionalSupervisor(prof.nombre)" class="px-2 py-1 cursor-pointer hover:bg-blue-100 text-sm">
+            {{ prof.colegiado }} - {{ prof.nombre }}
+          </li>
+          }
+        </ul>
+        }
+      </div>
+
+      <div class="relative">
+        <label class="block text-sm font-medium">Revisor</label>
+        <input type="text" class="w-full border rounded p-2 text-sm" [value]="searchProfesionalRevisor()"
+          (input)="searchProfesionalRevisor.set($any($event.target).value); mostrarSugerenciasRevisor.set(true)" />
+
+        <!-- 🔍 Sugerencias -->
+        @if (mostrarSugerenciasRevisor() && profesionalesFiltradosR().length > 0) {
+        <ul class="absolute z-10 bg-white border rounded w-full max-h-40 overflow-auto shadow-md">
+          @for (prof of profesionalesFiltradosR(); track prof.nombre) {
+          <li (click)="seleccionarProfesionalRevisor(prof.nombre)" class="px-2 py-1 cursor-pointer hover:bg-blue-100 text-sm">
+            {{ prof.colegiado }} - {{ prof.nombre }}
+          </li>
+          }
+        </ul>
+        }
+      </div>
+    </div>
+
+    <button type="submit" class="bg-green-600 text-white px-4 py-2 rounded">
+      {{ editando() ? 'Actualizar Acta' : 'Crear Acta' }}
+    </button>
+  </form>
+  }
+</div>

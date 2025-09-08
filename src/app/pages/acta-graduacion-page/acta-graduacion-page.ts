@@ -1,0 +1,231 @@
+import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
+import { IActaGraduacion } from '../../models/acta-graduacion';
+import { ActaGraduacionService } from '../../services/acta.service';
+import { CommonModule } from '@angular/common';
+import { EstudianteService } from '../../services/estudiante.service';
+import { ToastrService } from 'ngx-toastr';
+import { IEstudiante } from '../../models/estudiante';
+import { ProfesionalService } from '../../services/profesional.service';
+import { IProfesional } from '../../models/profesional';
+
+@Component({
+  selector: 'app-acta-graduacion-page',
+  standalone: true,
+  imports: [CommonModule],
+  templateUrl: './acta-graduacion-page.html',
+  styleUrl: './acta-graduacion-page.css',
+  changeDetection: ChangeDetectionStrategy.OnPush,
+})
+export default class ActaGraduacionPage {
+  private actaService = inject(ActaGraduacionService);
+  private estudianteService = inject(EstudianteService);
+  private profesionalService = inject(ProfesionalService);
+  private toastr = inject(ToastrService);
+
+  carneBusqueda = signal<number | null>(201331327);
+  acta = signal<IActaGraduacion | null>(null);
+  editando = signal<boolean>(false);
+  mostrarFormulario = signal<boolean>(false);
+  profesionalesList = signal<IProfesional[]>([])
+  searchProfesionalCoordinador = signal<string>('');   // texto ingresado
+  mostrarSugerenciasCoordinador = signal<boolean>(false);
+  searchProfesionalSupervisor = signal<string>('');   // texto ingresado
+  mostrarSugerenciasSupervisor = signal<boolean>(false);
+  searchProfesionalRevisor = signal<string>('');   // texto ingresado
+  mostrarSugerenciasRevisor = signal<boolean>(false);
+
+  resultEstudiante = signal({
+    mensaje: 'Ingrese carné para buscar estudiante',
+    encontrado: false,
+    estudiante: undefined as IEstudiante | undefined
+  })
+
+  // Lista filtrada dinámicamente
+  profesionalesFiltradosC = computed(() => {
+    const term = this.searchProfesionalCoordinador().toLowerCase();
+    if (term.length < 4) return [];
+    return this.profesionalesList().filter(p =>
+      p.nombre.toLowerCase().includes(term) ||
+      p.colegiado.toString().includes(term)
+    );
+  });
+  profesionalesFiltradosS = computed(() => {
+    const term = this.searchProfesionalSupervisor().toLowerCase();
+    if (term.length < 4) return [];
+    return this.profesionalesList().filter(p =>
+      p.nombre.toLowerCase().includes(term) ||
+      p.colegiado.toString().includes(term)
+    );
+  });
+  profesionalesFiltradosR = computed(() => {
+    const term = this.searchProfesionalRevisor().toLowerCase();
+    if (term.length < 4) return [];
+    return this.profesionalesList().filter(p =>
+      p.nombre.toLowerCase().includes(term) ||
+      p.colegiado.toString().includes(term)
+    );
+  });
+
+  constructor() {
+    this.obtenerProfesionales();
+    
+  }
+
+  async buscarActa() {
+    const carne = this.carneBusqueda();
+    this.resultEstudiante.set({
+      mensaje: '',
+      encontrado: false,
+      estudiante: undefined
+    });
+    this.acta.set(null);
+    this.editando.set(false);
+    this.mostrarFormulario.set(false);
+    if (!carne) return;
+
+    let estudiante = await this.estudianteService.getByCarne(carne).toPromise();
+    if (!estudiante) {
+      this.toastr.error('Error al buscar estudiante', 'Error', {
+        timeOut: 5000,
+        positionClass: 'toast-top-right',
+      });
+      this.resultEstudiante.set({
+        mensaje: `❌ No se encontró ningún estudiante con carné ${carne}.`,
+        encontrado: false,
+        estudiante: undefined
+      });
+      this.acta.set(null);
+      this.mostrarFormulario.set(false);
+      return;
+    }
+
+    this.resultEstudiante.set({
+      mensaje: `Acta final graduación: ${estudiante.nombre} (CUI: ${estudiante.cui})`,
+      encontrado: true,
+      estudiante: estudiante
+    });
+
+    this.actaService.getByCarne(carne).subscribe(res => {
+      if (res) {
+        this.acta.set(res);
+        this.editando.set(true);
+        this.seleccionarProfesionalCoordinador(res.coordinador);
+        this.seleccionarProfesionalSupervisor(res.supervisor);
+        this.seleccionarProfesionalRevisor(res.revisor);
+      } else {
+        this.acta.set({
+          carne,
+          folio: '',
+          acta: '',
+          fecha: new Date().toISOString().split('T')[0],
+          hora: '16:00',
+          duracion: 25,          
+          t_graduacion: '',
+          coordinador: '',
+          supervisor: '',
+          revisor: '',
+          fext_dia: '',
+          fext_mes: '',
+          fext_anio: ''
+        });
+        this.editando.set(false);
+      }
+      this.mostrarFormulario.set(true);
+    });
+  }
+
+  actualizarCampo<K extends keyof IActaGraduacion>(campo: K, valor: IActaGraduacion[K]) {
+    if (!this.acta()) return;
+    this.acta.update(prev => ({ ...prev!, [campo]: valor }));
+  }
+
+  guardarActa() {
+    const actaData = this.acta();
+    console.log("🚀 ~ ActaGraduacionPage ~ guardarActa ~ actaData:", actaData)
+    if (!actaData) return;
+
+    if (this.editando()) {
+      this.actaService.update(actaData.carne, actaData)
+        .subscribe(() => {
+          this.toastr.success('Acta actualizada correctamente', 'Éxito', {
+            timeOut: 5000,
+            positionClass: 'toast-top-right',
+          });
+        });
+    } else {
+      this.actaService.create(actaData)
+        .subscribe(() => {
+          this.toastr.success('Acta creada correctamente', 'Éxito', {
+            timeOut: 5000,
+            positionClass: 'toast-top-right',
+          });
+        });
+    }
+  }
+
+  // Para el input type=date
+  fechaInput(): string {
+    const a = this.acta();
+    if (!a || !a.facta_anio) return '';
+    const mes = String(a.facta_mes).padStart(2, '0');
+    const dia = String(a.facta_dia).padStart(2, '0');
+    return `${a.facta_anio}-${mes}-${dia}`; // formato yyyy-mm-dd
+  }
+
+  cambiarFecha(valor: string) {
+    const a = this.acta();
+    if (!a) return;
+    const [anio, mes, dia] = valor.split('-');
+    this.acta.set({ ...a, facta_dia: dia, facta_mes: mes, facta_anio: anio });
+  }
+
+  // Devuelve la hora en formato HH:MM para el input
+  horaInput(): string {
+    const a = this.acta();
+    if (!a) return '';
+    const h = String(a.hora_acta || '').padStart(2, '0');
+    const m = String(a.minuto_acta || '').padStart(2, '0');
+    return h && m ? `${h}:${m}` : '';
+  }
+
+  // Actualiza la señal a partir del input type=time
+  cambiarHora(valor: string) {
+    const a = this.acta();
+    if (!a) return;
+    const [hora, minuto] = valor.split(':');
+    this.acta.set({ ...a, hora_acta: hora, minuto_acta: minuto });
+  }
+
+  async obtenerProfesionales() {
+    let profesionales = await this.profesionalService.getPaginated(1,1,true).toPromise();
+    if (!profesionales) {
+      this.toastr.error('Error al listar profesionales', 'Error', {
+        timeOut: 6000,
+        positionClass: 'toast-top-right',
+      });
+      alert('No se pudieron cargar los profesionales. Intente de nuevo más tarde.');      
+      this.acta.set(null);
+      this.mostrarFormulario.set(false);
+      return;
+    }
+    this.profesionalesList.set(profesionales.data);
+  }
+
+  seleccionarProfesionalCoordinador(nombre: string) {
+    this.actualizarCampo('coordinador', nombre);
+    this.searchProfesionalCoordinador.set(nombre);
+    this.mostrarSugerenciasCoordinador.set(false);
+  }
+
+  seleccionarProfesionalRevisor(nombre: string) {
+    this.actualizarCampo('revisor', nombre);
+    this.searchProfesionalRevisor.set(nombre);
+    this.mostrarSugerenciasRevisor.set(false);
+  }
+
+  seleccionarProfesionalSupervisor(nombre: string) {
+    this.actualizarCampo('supervisor', nombre);
+    this.searchProfesionalSupervisor.set(nombre);
+    this.mostrarSugerenciasSupervisor.set(false);
+  }
+}
