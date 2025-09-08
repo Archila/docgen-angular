@@ -210,6 +210,7 @@ export default class ActaGraduacionPage {
       });
       this.actualizarPdf();
       this.mostrarPDF.set(true);
+      this.editando.set(true)
 
     } catch (err: any) {
       
