@@ -1,4 +1,6 @@
+const baseUrl = 'http://localhost/docgen'; // tu backend PHP
 export const environment = {
   production: false,
-  apiUrl: 'http://localhost/docgen/api' // tu backend PHP
+  apiUrl: `${baseUrl}/api`,
+  exportarUrl: `${baseUrl}/exportar-pdf`,
 };

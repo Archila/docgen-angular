@@ -8,11 +8,13 @@ import { IEstudiante } from '../../models/estudiante';
 import { ProfesionalService } from '../../services/profesional.service';
 import { IProfesional } from '../../models/profesional';
 import { firstValueFrom } from 'rxjs';
+import { ExportarPDFService } from '../../services/exportar-pdf.service';
+import { SafeUrlPipe } from '../../shared/safe-url.pipe';
 
 @Component({
   selector: 'app-acta-graduacion-page',
   standalone: true,
-  imports: [CommonModule],
+  imports: [CommonModule, SafeUrlPipe],
   templateUrl: './acta-graduacion-page.html',
   styleUrl: './acta-graduacion-page.css',
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -21,12 +23,14 @@ export default class ActaGraduacionPage {
   private actaService = inject(ActaGraduacionService);
   private estudianteService = inject(EstudianteService);
   private profesionalService = inject(ProfesionalService);
+  private exportarPdfService = inject(ExportarPDFService);
   private toastr = inject(ToastrService);
 
   carneBusqueda = signal<number | null>(201331327);
   acta = signal<IActaGraduacion | null>(null);
   editando = signal<boolean>(false);
   mostrarFormulario = signal<boolean>(false);
+  mostrarPDF = signal<boolean>(false);
   profesionalesList = signal<IProfesional[]>([])
   searchProfesionalCoordinador = signal<string>('');   // texto ingresado
   mostrarSugerenciasCoordinador = signal<boolean>(false);
@@ -34,6 +38,8 @@ export default class ActaGraduacionPage {
   mostrarSugerenciasSupervisor = signal<boolean>(false);
   searchProfesionalRevisor = signal<string>('');   // texto ingresado
   mostrarSugerenciasRevisor = signal<boolean>(false);
+
+  pdfUrl: string | null = null;
 
   resultEstudiante = signal({
     mensaje: 'Ingrese carné para buscar estudiante',
@@ -81,6 +87,7 @@ export default class ActaGraduacionPage {
     });
     this.acta.set(null);
     this.editando.set(false);
+    this.mostrarPDF.set(false);
     this.mostrarFormulario.set(false);
     this.searchProfesionalCoordinador.set('');
     this.searchProfesionalSupervisor.set('');
@@ -119,6 +126,8 @@ export default class ActaGraduacionPage {
         this.seleccionarProfesionalCoordinador(res.coordinador);
         this.seleccionarProfesionalSupervisor(res.supervisor);
         this.seleccionarProfesionalRevisor(res.revisor);
+        this.actualizarPdf();
+        this.mostrarPDF.set(true);
       } else {
         this.acta.set({
           carne,
@@ -188,7 +197,7 @@ export default class ActaGraduacionPage {
       return;
     }
 
-
+    this.mostrarPDF.set(false);
     try {
       const actaRequest = await firstValueFrom(
         this.editando()
@@ -199,8 +208,12 @@ export default class ActaGraduacionPage {
         timeOut: 5000,
         positionClass: 'toast-top-right',
       });
+      this.actualizarPdf();
+      this.mostrarPDF.set(true);
 
     } catch (err: any) {
+      
+      this.mostrarPDF.set(false);
       // Si tu API devuelve JSON con success/message
       if (err.error?.message) {
         this.toastr.error(err.error.message, 'Error', {
@@ -269,7 +282,7 @@ export default class ActaGraduacionPage {
           positionClass: 'toast-top-right',
         });
       }
-    }        
+    }
   }
 
   seleccionarProfesionalCoordinador(nombre: string) {
@@ -288,5 +301,16 @@ export default class ActaGraduacionPage {
     this.actualizarCampo('supervisor', nombre);
     this.searchProfesionalSupervisor.set(nombre);
     this.mostrarSugerenciasSupervisor.set(false);
+  }
+
+  // Refresca el PDF en el iframe
+  actualizarPdf() {
+    this.pdfUrl = this.exportarPdfService.getPdfUrl(this.carneBusqueda() || 0) + `&t=${Date.now()}`;
+    // `&t=${Date.now()}` es un truco para evitar caché
+  }
+
+  // Descargar el PDF directamente
+  descargarPDF() {
+    window.open(this.exportarPdfService.getPdfUrl(this.carneBusqueda() || 0), '_blank');
   }
 }
