@@ -7,6 +7,7 @@ import { ToastrService } from 'ngx-toastr';
 import { IEstudiante } from '../../models/estudiante';
 import { ProfesionalService } from '../../services/profesional.service';
 import { IProfesional } from '../../models/profesional';
+import { firstValueFrom } from 'rxjs';
 
 @Component({
   selector: 'app-acta-graduacion-page',
@@ -68,7 +69,7 @@ export default class ActaGraduacionPage {
 
   constructor() {
     this.obtenerProfesionales();
-    
+
   }
 
   async buscarActa() {
@@ -81,6 +82,12 @@ export default class ActaGraduacionPage {
     this.acta.set(null);
     this.editando.set(false);
     this.mostrarFormulario.set(false);
+    this.searchProfesionalCoordinador.set('');
+    this.searchProfesionalSupervisor.set('');
+    this.searchProfesionalRevisor.set('');
+    this.mostrarSugerenciasCoordinador.set(false);
+    this.mostrarSugerenciasSupervisor.set(false);
+    this.mostrarSugerenciasRevisor.set(false);
     if (!carne) return;
 
     let estudiante = await this.estudianteService.getByCarne(carne).toPromise();
@@ -119,7 +126,7 @@ export default class ActaGraduacionPage {
           acta: '',
           fecha: new Date().toISOString().split('T')[0],
           hora: '16:00',
-          duracion: 25,          
+          duracion: 25,
           t_graduacion: '',
           coordinador: '',
           supervisor: '',
@@ -139,27 +146,75 @@ export default class ActaGraduacionPage {
     this.acta.update(prev => ({ ...prev!, [campo]: valor }));
   }
 
-  guardarActa() {
+  async guardarActa() {
     const actaData = this.acta();
-    console.log("🚀 ~ ActaGraduacionPage ~ guardarActa ~ actaData:", actaData)
     if (!actaData) return;
 
-    if (this.editando()) {
-      this.actaService.update(actaData.carne, actaData)
-        .subscribe(() => {
-          this.toastr.success('Acta actualizada correctamente', 'Éxito', {
-            timeOut: 5000,
-            positionClass: 'toast-top-right',
-          });
+    //Validamos campos obligatorios
+    if (!actaData.folio || !actaData.acta || !actaData.fecha || !actaData.hora ||
+      !actaData.duracion || !actaData.t_graduacion ||
+      !actaData.coordinador || !actaData.supervisor || !actaData.revisor) {
+      this.toastr.warning('Por favor, complete todos los campos obligatorios', 'Error', {
+        timeOut: 5000,
+        positionClass: 'toast-top-right',
+      });
+      return;
+    }
+
+
+    // Verificamos que esté seleccionado un profesional en cada campo
+    const coord = this.profesionalesList().find(p => p.nombre === actaData.coordinador);
+    if (!coord) {
+      this.toastr.error('Debe seleccionar un coordinador válido de la lista', 'Error', {
+        timeOut: 6000,
+        positionClass: 'toast-top-right',
+      });
+      return;
+    }
+    const sup = this.profesionalesList().find(p => p.nombre === actaData.supervisor);
+    if (!sup) {
+      this.toastr.error('Debe seleccionar un supervisor válido de la lista', 'Error', {
+        timeOut: 6000,
+        positionClass: 'toast-top-right',
+      });
+      return;
+    }
+    const rev = this.profesionalesList().find(p => p.nombre === actaData.revisor);
+    if (!rev) {
+      this.toastr.error('Debe seleccionar un revisor válido de la lista', 'Error', {
+        timeOut: 6000,
+        positionClass: 'toast-top-right',
+      });
+      return;
+    }
+
+
+    try {
+      const actaRequest = await firstValueFrom(
+        this.editando()
+          ? this.actaService.update(actaData.carne, actaData)
+          : this.actaService.create(actaData)
+      );
+      this.toastr.success(actaRequest.message, 'Éxito', {
+        timeOut: 5000,
+        positionClass: 'toast-top-right',
+      });
+
+    } catch (err: any) {
+      // Si tu API devuelve JSON con success/message
+      if (err.error?.message) {
+        this.toastr.error(err.error.message, 'Error', {
+          timeOut: 7000,
+          positionClass: 'toast-top-right',
         });
-    } else {
-      this.actaService.create(actaData)
-        .subscribe(() => {
-          this.toastr.success('Acta creada correctamente', 'Éxito', {
-            timeOut: 5000,
-            positionClass: 'toast-top-right',
-          });
+        console.log("Error API:", err.error, err.error.debug);
+      } else {
+        this.toastr.error('Error desconocido', 'Error', {
+          timeOut: 7000,
+          positionClass: 'toast-top-right',
         });
+        console.log("Error API:", err.error, err.error.debug);
+      }
     }
   }
 
@@ -197,18 +252,24 @@ export default class ActaGraduacionPage {
   }
 
   async obtenerProfesionales() {
-    let profesionales = await this.profesionalService.getPaginated(1,1,true).toPromise();
-    if (!profesionales) {
-      this.toastr.error('Error al listar profesionales', 'Error', {
-        timeOut: 6000,
-        positionClass: 'toast-top-right',
-      });
-      alert('No se pudieron cargar los profesionales. Intente de nuevo más tarde.');      
-      this.acta.set(null);
-      this.mostrarFormulario.set(false);
-      return;
-    }
-    this.profesionalesList.set(profesionales.data);
+    try {
+      let profesionales = await firstValueFrom(this.profesionalService.getPaginated(1, 1, true));
+      this.profesionalesList.set(profesionales.data);
+    } catch (err: any) {
+      // Si tu API devuelve JSON con success/message
+      if (err.error?.message) {
+        this.toastr.error(err.error.message, 'Error', {
+          timeOut: 6000,
+          positionClass: 'toast-top-right',
+        });
+        console.log("Error API:", err.error, err.error.debug);
+      } else {
+        this.toastr.error('Error desconocido', 'Error', {
+          timeOut: 6000,
+          positionClass: 'toast-top-right',
+        });
+      }
+    }        
   }
 
   seleccionarProfesionalCoordinador(nombre: string) {

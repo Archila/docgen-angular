@@ -11,6 +11,14 @@ export interface IPaginatedResponse<T> {
   data: T[];
 }
 
+export interface IResponse<T> {
+  success: boolean;
+  code: number;
+  message: string;
+  debug?: string;
+  data: T;
+}
+
 @Injectable({ providedIn: 'root' })
 export class ProfesionalService {
   private apiUrl = `${environment.apiUrl}/profesionales.php`;
@@ -23,15 +31,15 @@ export class ProfesionalService {
     return this.http.get<IPaginatedResponse<IProfesional>>(`${this.apiUrl}?page=${page}&top=${top}&all=${all}`);
   }
 
-  create(estudiante: IProfesional): Observable<any> {
-    return this.http.post(this.apiUrl, estudiante);
+  create(estudiante: IProfesional): Observable<IResponse<null>> {
+    return this.http.post<IResponse<null>>(this.apiUrl, estudiante);
   }
 
-  update(carne: number, estudiante: Partial<IProfesional>): Observable<any> {
-    return this.http.put(`${this.apiUrl}?carne=${carne}`, estudiante);
+  update(carne: number, estudiante: Partial<IProfesional>): Observable<IResponse<null>> {
+    return this.http.put<IResponse<null>>(`${this.apiUrl}?carne=${carne}`, estudiante);
   }
 
-  delete(carne: number): Observable<any> {
-    return this.http.delete(`${this.apiUrl}?carne=${carne}`);
+  delete(carne: number): Observable<IResponse<null>> {
+    return this.http.delete<IResponse<null>>(`${this.apiUrl}?carne=${carne}`);
   }
 }
